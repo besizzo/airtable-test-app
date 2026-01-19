@@ -1,0 +1,95 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: airtable-postgres
+    environment:
+      POSTGRES_USER: airtable
+      POSTGRES_PASSWORD: airtable
+      POSTGRES_DB: airtable
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./bff/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airtable -d airtable"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - airtable-network
+
+  seed:
+    build:
+      context: ./bff
+      dockerfile: Dockerfile
+      target: builder
+    container_name: airtable-seed
+    command: ["sh", "-c", "npx tsx db/seed.ts"]
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: airtable
+      PGUSER: airtable
+      PGPASSWORD: airtable
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - airtable-network
+
+  bff:
+    build:
+      context: ./bff
+      dockerfile: Dockerfile
+    container_name: airtable-bff
+    environment:
+      NODE_ENV: production
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: airtable
+      PGUSER: airtable
+      PGPASSWORD: airtable
+      HOST: 0.0.0.0
+      PORT: 3001
+    ports:
+      - "3001:3001"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - airtable-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: airtable-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      bff:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:80/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - airtable-network
+
+networks:
+  airtable-network:
+    driver: bridge
+
+volumes:
+  postgres_data:

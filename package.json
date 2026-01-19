@@ -1,0 +1,14 @@
+{
+  "name": "airtable-app",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently \"pnpm --filter airtable-frontend dev\" \"pnpm --filter airtable-bff dev\"",
+    "dev:frontend": "pnpm --filter airtable-frontend dev",
+    "dev:bff": "pnpm --filter airtable-bff dev",
+    "build": "pnpm --filter airtable-frontend build && pnpm --filter airtable-bff build",
+    "lint": "pnpm --filter airtable-frontend lint && pnpm --filter airtable-bff lint"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
